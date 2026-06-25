@@ -1,0 +1,17 @@
+FROM pytorch/pytorch:2.0.1-cuda11.7-cudnn8-runtime
+
+WORKDIR /app
+
+# Copy dependencies list
+COPY requirements.txt .
+
+# Optimize: remove torch and torchvision from requirements.txt as they are pre-baked in the base image
+RUN sed -i '/torch/d' requirements.txt && \
+    pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+# Environment variables for DDP fallback
+ENV PYTHONUNBUFFERED=1
+
+CMD ["python", "worker/train.py"]

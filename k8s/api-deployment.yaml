@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: flowml-artifacts-pvc
+spec:
+  accessModes:
+    - ReadWriteMany # Required for both api and worker pods to access checkpoints
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowml-api
+  labels:
+    app: flowml-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: flowml-api
+  template:
+    metadata:
+      labels:
+        app: flowml-api
+    spec:
+      containers:
+        - name: api
+          image: flowml-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: REDIS_HOST
+              value: "redis-service"
+            - name: REDIS_PORT
+              value: "6379"
+          volumeMounts:
+            - name: artifacts-volume
+              mountPath: /app/artifacts
+      volumes:
+        - name: artifacts-volume
+          persistentVolumeClaim:
+            claimName: flowml-artifacts-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowml-api-service
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 8000
+      targetPort: 8000
+  selector:
+    app: flowml-api
